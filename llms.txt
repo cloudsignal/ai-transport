@@ -1,0 +1,66 @@
+# @cloudsignal/ai-transport
+
+> Vercel AI SDK chat transport that streams over the CloudSignal MQTT broker instead of HTTP. Offline recovery (retained complete message), multi-device sync, broker-level ACL. React / Next.js. No UI changes to useChat.
+
+## Install
+npm install @cloudsignal/ai-transport @cloudsignal/mqtt-client ai @ai-sdk/react
+- Peer deps (required, not bundled): @cloudsignal/mqtt-client (>=2.2.0), ai (>=6.0.0). @ai-sdk/react on the client.
+
+## Auth mode — ASK THE USER FIRST
+The browser transport never holds the secret key. It calls your server authEndpoint, which returns { username, password }. The auth endpoint and server publisher mint creds via @cloudsignal/mqtt-client. Pick ONE:
+1. External IdP (Supabase/Clerk/Auth0/Firebase): { organizationId, externalToken: <IdP JWT>, tokenServiceUrl: 'https://auth.cloudsignal.app' }
+2. Secret key (server only; NEVER ship sk_ to the browser): { organizationId, secretKey: 'sk_your_secret_key' }
+3. Direct credentials (local/testing): { username: 'user@org_xxxxxxxxxxxx', password: '<password>' }
+Org id format: org_short_id (org_ + 12 chars), e.g. org_k7xm4pqr2n5t.
+
+## Client transport
+import { CloudSignalChatTransport } from '@cloudsignal/ai-transport'
+new CloudSignalChatTransport({ api?, authEndpoint?, wssUrl?, client?, headers?, body?, streamTimeout?, reconnectTimeout? })
+  api?            server route that triggers streamText (default '/api/chat')
+  authEndpoint?   route returning { username, password } (required if no client)
+  wssUrl?         'wss://connect.cloudsignal.app:18885/' (required if no client; trailing slash)
+  client?         pre-connected @cloudsignal/mqtt-client instance (takes priority)
+  headers?        Record<string,string> | () => Record<string,string>
+  body?           Record<string,unknown> extra trigger-POST fields
+  streamTimeout?  ms inactivity before stream errors (default 60000)
+  reconnectTimeout? ms to wait for retained complete msg (default 1000)
+  .connect()      optional eager connect; otherwise lazy on first send
+Pass to useChat({ transport }). sendMessages/reconnectToStream are called by useChat, not by you.
+
+## Server publisher (/server export)
+import { publishStreamToMqtt } from '@cloudsignal/ai-transport/server'
+publishStreamToMqtt(client, chatId, streamTextResult, { requestId?, streamQos?=0, completeQos?=1 })
+  client = connected @cloudsignal/mqtt-client (preset: 'server')
+  Do NOT await in the route; return 202 JSON ack. Response travels over MQTT.
+
+## Topics
+import { topics } from '@cloudsignal/ai-transport'
+  topics.stream(chatId)   -> chat/{chatId}/stream    QoS 0, not retained
+  topics.complete(chatId) -> chat/{chatId}/complete  QoS 1, retained (offline recovery)
+  topics.all(chatId)      -> chat/{chatId}/#
+
+## Types
+CloudSignalTransportOptions, PublishStreamOptions, StreamChunkMessage, CompleteMessage
+
+## @cloudsignal/mqtt-client (peer dep — real API)
+import CloudSignal from '@cloudsignal/mqtt-client'
+  new CloudSignal({ preset, tokenServiceUrl? })   // tokenServiceUrl required for token/IdP modes
+  await c.connect({ host, username, password })
+  await c.connectWithToken({ host, organizationId, secretKey? | externalToken?, userEmail?, provider? })
+  c.isConnected(); c.subscribe(topic,{qos?}); c.unsubscribe(topic); c.transmit(topic,payload,{qos?,retain?}); c.onMessage(fn); c.offMessage(fn); await c.disconnect()
+  Default export = CloudSignal. NO 'connect' named export, NO .on()/.publish()/.end().
+
+## Rules
+- Ask auth mode before writing the auth endpoint / server client.
+- Never ship sk_ to the browser; browser gets only short-lived { username, password }.
+- Install peer deps: @cloudsignal/mqtt-client, ai (+ @ai-sdk/react).
+- Use the real @cloudsignal/mqtt-client API, not mqtt.js.
+- /api/chat returns 202 JSON, not a stream; publish via publishStreamToMqtt.
+- Say "MQTT broker"; do not name the broker engine. No cloudsignal.com.
+
+## Hosts
+- Browser/WSS (wssUrl): wss://connect.cloudsignal.app:18885/   (trailing slash required)
+- Native MQTT-over-TLS (server host): mqtts://connect.cloudsignal.app:8883
+- Token service (/v2/tokens/*): https://auth.cloudsignal.app
+- Management API: https://api.cloudsignal.app
+- REST publish: https://rest-publisher.cloudsignal.app

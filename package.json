@@ -1,0 +1,65 @@
+{
+  "name": "@cloudsignal/ai-transport",
+  "version": "0.1.3",
+  "description": "Vercel AI SDK transport using CloudSignal MQTT — drop-in replacement for HTTP streaming with offline recovery, multi-device sync, and ACL control",
+  "type": "module",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs",
+      "types": "./dist/index.d.ts"
+    },
+    "./server": {
+      "import": "./dist/server.js",
+      "require": "./dist/server.cjs",
+      "types": "./dist/server.d.ts"
+    }
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "PROMPT.md",
+    "llms.txt"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run build && bash ../scripts/check-publish-safe.sh ."
+  },
+  "peerDependencies": {
+    "ai": ">=6.0.0",
+    "@cloudsignal/mqtt-client": ">=2.2.5"
+  },
+  "devDependencies": {
+    "ai": "^6.0.0",
+    "@cloudsignal/mqtt-client": "^2.2.5",
+    "typescript": "^5.9.0",
+    "tsup": "^8.5.0",
+    "@types/node": "^22.0.0"
+  },
+  "keywords": [
+    "mqtt",
+    "ai",
+    "vercel",
+    "ai-sdk",
+    "transport",
+    "streaming",
+    "cloudsignal",
+    "offline-recovery",
+    "real-time",
+    "multi-device"
+  ],
+  "license": "MIT",
+  "homepage": "https://cloudsignal.io",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cloudsignal/ai-transport.git"
+  },
+  "bugs": {
+    "url": "https://github.com/cloudsignal/ai-transport/issues"
+  }
+}
